@@ -25,7 +25,7 @@ COPYFILE_DISABLE=1 tar --no-mac-metadata --no-xattrs -czf /tmp/openbot-out.tar.g
 echo "==> 3. Criando backup seguro no VPS ($VPS_HOST) antes de atualizar..."
 STAMP="$(date +%Y-%m-%d-%H%M)"
 ssh-add --apple-load-keychain >/dev/null 2>&1 || true
-ssh -o BatchMode=yes "$VPS_HOST" "mkdir -p /opt/openbot/custom-build && docker stop -t 15 openbot >/dev/null 2>&1 || true && docker cp openbot:/opt/OpenBot/app/resources/app.asar /opt/openbot/custom-build/app.asar && cp -a /opt/openbot/custom-build/app.asar /opt/openbot/custom-build/app.asar.bak-$STAMP && docker run --rm -u root --entrypoint sh -v openbot_openbot-data:/data ghcr.io/nightly-labs/openbot:latest -c 'mkdir -p /data/backups && cp -a /data/.config/OpenBot/openbot.db /data/backups/openbot.db.bak-$STAMP'"
+ssh -o BatchMode=yes "$VPS_HOST" "mkdir -p /opt/openbot/custom-build && docker stop -t 15 openbot >/dev/null 2>&1 || true && docker cp openbot:/opt/OpenBot/app/resources/app.asar /opt/openbot/custom-build/app.asar && cp -a /opt/openbot/custom-build/app.asar /opt/openbot/custom-build/app.asar.bak-$STAMP && ls -1t /opt/openbot/custom-build/app.asar.bak-* 2>/dev/null | tail -n +4 | xargs -r rm -f && docker run --rm -u root --entrypoint sh -v openbot_openbot-data:/data ghcr.io/nightly-labs/openbot:latest -c 'mkdir -p /data/backups && cp -a /data/.config/OpenBot/openbot.db /data/backups/openbot.db.bak-$STAMP && ls -1t /data/backups/openbot.db.bak-* 2>/dev/null | tail -n +4 | xargs -r rm -f'"
 
 echo "==> 4. Aplicando build + dependências no app.asar do VPS ($VPS_HOST)..."
 scp -q /tmp/openbot-out.tar.gz "$VPS_HOST:/opt/openbot/custom-build/openbot-out.tar.gz"
