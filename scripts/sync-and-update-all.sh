@@ -71,7 +71,7 @@ if [ -n "$UPSTREAM_VERSION" ] && [ "$UPSTREAM_VERSION" != "$LOCAL_VERSION" ]; th
 fi
 
 echo "==> 3. Garantindo dependências atualizadas..."
-bun install --no-save || true
+bun install --no-save || bun install || true
 
 echo "==> 4. Verificando e atualizando o aplicativo no Mac (/Applications/OpenBot.app)..."
 if ! "$SCRIPT_DIR/update-mac-app.sh"; then

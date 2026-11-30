@@ -144,6 +144,7 @@ export function BrowserDockAdapter(adapterProps: { tab: BrowserTab | undefined; 
     if (!tab) return undefined;
     const content = island();
     if (content?.kind === "activity" && content.control === "request") {
+      if (localSignIn.needsDesktopForTakeover()) return undefined;
       if (takeover()?.reason === "sign-in-blocked" && localSignIn.canStart(tab)) return undefined;
       return async () => void (await respondToBrowserTakeover("complete"));
     }
