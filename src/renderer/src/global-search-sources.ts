@@ -41,6 +41,8 @@ export function useGlobalSearchSources(open: () => boolean) {
   const [routines, setRoutines] = createSignal<GlobalSearchRoutine[]>([]);
   const [routinesLoading, setRoutinesLoading] = createSignal(false);
   let routineRequest = 0;
+  let routinesFetchedAt = 0;
+  let routinesCacheKey = "";
 
   const filesSearchable = () => {
     const server = activeServer();
@@ -60,6 +62,13 @@ export function useGlobalSearchSources(open: () => boolean) {
         setRoutinesLoading(false);
         return;
       }
+      const nextKey = `${activeServer()?.id ?? ""}:${agents.map((a) => a.id).join(",")}`;
+      const now = Date.now();
+      // Cache routines for 60s so opening Cmd+K does not flood remote hosts with 19+ RPCs every time.
+      if (routinesCacheKey === nextKey && now - routinesFetchedAt < 60_000 && routines().length > 0) {
+        setRoutinesLoading(false);
+        return;
+      }
       setRoutinesLoading(true);
       const names = new Map(agents.map((agent) => [agent.id, agent.name]));
       void Promise.all(
@@ -70,6 +79,8 @@ export function useGlobalSearchSources(open: () => boolean) {
         ),
       ).then((lists) => {
         if (request !== routineRequest) return;
+        routinesCacheKey = nextKey;
+        routinesFetchedAt = Date.now();
         setRoutines(() =>
           lists.flat().map((routine) => ({
             id: routine.id,

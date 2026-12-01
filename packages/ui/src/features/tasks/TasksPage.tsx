@@ -166,6 +166,10 @@ interface TasksPageProps {
   onArchiveTask?: ((task: AgentTask) => void) | undefined;
   onReopenTask?: ((task: AgentTask) => void) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
+  /** Searches message content across all threads/tasks on the server so full-text matches surface in Tópicos. */
+  onSearchMessages?:
+    | ((query: string, agentId?: string) => Promise<ReadonlyArray<{ taskId?: string; agentId: string }>>)
+    | undefined;
   /** The user's send shortcut for the composer. */
   sendShortcut?: SendShortcut | undefined;
   macWindowControls?: boolean | undefined;
@@ -1989,6 +1993,38 @@ export function TasksPage(props: TasksPageProps) {
   const [originFilter, setOriginFilter] = createSignal<TaskOriginFilter>("all");
   const [sortBy, setSortBy] = createSignal<TaskSortOrder>("newest");
   const [includeClosed, setIncludeClosed] = createSignal<boolean>(true);
+  const [remoteMatchedTaskIds, setRemoteMatchedTaskIds] = createSignal<ReadonlySet<string>>(new Set());
+
+  createEffect(
+    () => ({ query: searchQuery().trim(), agentFilter: filterAgentId() || undefined }),
+    ({ query, agentFilter }) => {
+      const search = props.onSearchMessages;
+      if (!search || query.length < 2) {
+        setRemoteMatchedTaskIds(new Set<string>());
+        return;
+      }
+      let cancelled = false;
+      const timer = setTimeout(() => {
+        void search(query, agentFilter).then(
+          (hits) => {
+            if (cancelled) return;
+            const ids = new Set<string>();
+            for (const hit of hits) {
+              if (hit.taskId) ids.add(hit.taskId);
+            }
+            setRemoteMatchedTaskIds(ids);
+          },
+          () => {
+            if (!cancelled) setRemoteMatchedTaskIds(new Set<string>());
+          },
+        );
+      }, 220);
+      onCleanup(() => {
+        cancelled = true;
+        clearTimeout(timer);
+      });
+    },
+  );
 
   const changeViewMode = (mode: TasksHubViewMode) => {
     setViewMode(mode);
@@ -2048,12 +2084,15 @@ export function TasksPage(props: TasksPageProps) {
       if (status === "closed" && task.state !== "closed") return false;
 
       if (!query) return true;
-      const agentName = agentOf(props.agents, task.agentId)?.name?.toLowerCase() ?? "";
+      const remoteIds = remoteMatchedTaskIds();
+      if (remoteIds.has(task.id) || (task.threadId ? remoteIds.has(task.threadId) : false)) return true;
+      const foldedQuery = foldName(query).folded;
+      const agentName = foldName(agentOf(props.agents, task.agentId)?.name ?? "").folded;
       return (
-        task.title.toLowerCase().includes(query) ||
-        (task.progress?.toLowerCase().includes(query) ?? false) ||
-        (task.error?.toLowerCase().includes(query) ?? false) ||
-        agentName.includes(query)
+        foldName(task.title).folded.includes(foldedQuery) ||
+        foldName(task.progress ?? "").folded.includes(foldedQuery) ||
+        foldName(task.error ?? "").folded.includes(foldedQuery) ||
+        agentName.includes(foldedQuery)
       );
     });
 

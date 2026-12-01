@@ -137,6 +137,9 @@ interface TasksViewProps {
   onRead?: ((input: AgentTaskInput, messageId: string) => void) | undefined;
   waitsForAnswer?: ((task: AgentTask) => boolean) | undefined;
   onOpenInChat?: ((task: AgentTask) => void) | undefined;
+  onSearchMessages?:
+    | ((query: string, agentId?: string) => Promise<ReadonlyArray<{ taskId?: string; agentId: string }>>)
+    | undefined;
   sendShortcut?: SendShortcut | undefined;
   responseStyle?: ResponseStyle | undefined;
 }
@@ -897,6 +900,7 @@ export function TasksView(props: TasksViewProps) {
       frame={headerFrame()}
       agents={props.agents}
       tasks={tasks()}
+      onSearchMessages={props.onSearchMessages}
       loaded={props.agents.length > 0 && props.agents.every((agent) => state.snapshots[agent.id] !== undefined)}
       agentId={agentId()}
       onAgentChange={(id) => {

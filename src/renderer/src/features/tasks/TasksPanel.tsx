@@ -139,6 +139,18 @@ export function TasksPanel(props: TasksPanelProps) {
         tabs.open(task.agentId, task.id);
         selectAgent(task.agentId);
       }}
+      onSearchMessages={async (query, agentId) => {
+        const page = await appPort().agent.searchConversationMessages({
+          query,
+          ...(agentId ? { agentId } : {}),
+          limit: 100,
+          includeSideThreads: true,
+        });
+        return page.results.map((result) => ({
+          agentId: result.agentId,
+          ...(result.taskId ? { taskId: result.taskId } : {}),
+        }));
+      }}
       sendShortcut={deviceSendShortcut(platform.appInfo()?.platform)}
       responseStyle={responseStyle()}
       onRead={(input, messageId) => threads.markTaskRead(input.agentId, input.taskId, messageId)}

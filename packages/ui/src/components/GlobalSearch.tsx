@@ -660,7 +660,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
     if (category === "agents") groups = list("agents", matchingAgents(agentItems(), value));
     else if (category === "channels") groups = list("channels", matching(channelItems(), value));
     else if (category === "messages")
-      groups = [section("messages", value ? matching(messageItems(), value) : [], remote(messageSearch))];
+      groups = [section("messages", value ? messageItems() : [], remote(messageSearch))];
     else if (category === "files") groups = [section("files", matching(fileItems(), value), remote(fileSearch))];
     else if (category === "routines") groups = list("routines", matching(routineItems(), value));
     else if (!value) {
@@ -671,7 +671,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
       groups = [
         section("agents", matchingAgents(agentItems(), value), preview),
         section("channels", matching(channelItems(), value), preview),
-        section("messages", matching(messageItems(), value), remote(messageSearch, ALL_SECTION_LIMIT)),
+        section("messages", messageItems(), remote(messageSearch, ALL_SECTION_LIMIT)),
         section("files", matching(fileItems(), value), remote(fileSearch, ALL_SECTION_LIMIT)),
         section("routines", matching(routineItems(), value), preview),
         section(
@@ -688,8 +688,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
   });
   const flatResults = createMemo(() => sections().flatMap((group) => group.items));
   const firstKey = createMemo(() => flatResults()[0]?.key);
-  const routinesPending = () =>
-    props.routinesLoading === true && (tab() === "routines" || (tab() === "all" && normalizedQuery() !== ""));
+  const routinesPending = () => props.routinesLoading === true && tab() === "routines";
   const pending = () => messageSearch.pending() || fileSearch.pending() || routinesPending();
   const failed = () => messageSearch.failed() || fileSearch.failed();
   const retry = () => {
