@@ -1,11 +1,18 @@
-import { Archive, buttonVariants, ChevronDown, ChevronRight, DropdownMenu, MessageCirclePlus } from "@openbot/ui";
+import { Archive, buttonVariants, ChevronDown, ChevronRight, DropdownMenu, MessageCirclePlus, Search, X } from "@openbot/ui";
 import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { sidebarMessageTime } from "@openbot/ui/features/sidebar/sidebar-filtering";
 import { useText } from "@openbot/ui/text";
-import { For, onSettled, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onSettled, Show } from "solid-js";
 import { ThreadStatusMark, ThreadStatusText, ThreadTabIcon, threadAttention } from "./ThreadStatusMark";
 import { ThreadTitle } from "./ThreadTitle";
-import type { ThreadHeaderProps, ThreadRowMode, ThreadStem } from "./thread-types";
+import type { ThreadHeaderProps, ThreadItem, ThreadRowMode, ThreadStem } from "./thread-types";
+
+function foldThreadText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
 
 export function ThreadStemMark(props: { stem: ThreadStem }) {
   return (
@@ -18,13 +25,26 @@ export function ThreadStemMark(props: { stem: ThreadStem }) {
   );
 }
 
-function ThreadMenuList(props: ThreadHeaderProps) {
-  const { format } = useText();
+function ThreadMenuList(
+  props: ThreadHeaderProps & {
+    threads: readonly ThreadItem[];
+    archivedMatches?: readonly ThreadItem[];
+    searching?: boolean;
+    hasQuery?: boolean;
+  },
+) {
+  const { format, t } = useText();
   const fades = createScrollFades();
   onSettled(() => fades.stop);
   const current = (id: string) => (id === props.activeId ? "true" : undefined);
+  const empty = () => props.threads.length === 0 && (props.archivedMatches?.length ?? 0) === 0;
   return (
     <div class={["agent-threads-menu-list", fades.classes()]} ref={fades.bind} onScroll={fades.measure}>
+      <Show when={props.hasQuery && empty()}>
+        <div class="agent-threads-menu-empty">
+          {props.searching ? t("conversation.globalSearch.searching") : t("conversation.globalSearch.empty")}
+        </div>
+      </Show>
       <For each={props.threads}>
         {(thread) => (
           <DropdownMenu.Item
@@ -35,6 +55,18 @@ function ThreadMenuList(props: ThreadHeaderProps) {
             <Show when={thread.stem}>{(stem) => <ThreadStemMark stem={stem()} />}</Show>
             <ThreadTitle class="agent-threads-menu-title" title={thread.title} />
             <ThreadStatusMark status={thread.status} unread={thread.unread} />
+            <span class="agent-threads-menu-time ui-menu-trailing">{sidebarMessageTime(thread.updatedAt, format)}</span>
+          </DropdownMenu.Item>
+        )}
+      </For>
+      <For each={props.archivedMatches ?? []}>
+        {(thread) => (
+          <DropdownMenu.Item
+            class="agent-threads-menu-item"
+            onSelectAfterClose={() => props.onRestore(thread.id)}
+          >
+            <Archive class="agent-threads-menu-archived-icon" aria-hidden="true" />
+            <ThreadTitle class="agent-threads-menu-title" title={thread.title} />
             <span class="agent-threads-menu-time ui-menu-trailing">{sidebarMessageTime(thread.updatedAt, format)}</span>
           </DropdownMenu.Item>
         )}
@@ -101,20 +133,110 @@ function ThreadMenuTrigger(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
 export function ThreadMenu(props: ThreadHeaderProps & { mode: ThreadRowMode }) {
   const { t, format } = useText();
   let archivedMenu: HTMLDivElement | undefined;
+  const [open, setOpen] = createSignal(false);
+  const [query, setQuery] = createSignal("");
+  const [remoteMatchedIds, setRemoteMatchedIds] = createSignal<ReadonlySet<string>>(new Set());
+  const [remoteSearching, setRemoteSearching] = createSignal(false);
+  let searchSeq = 0;
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => {
+    if (searchTimer) clearTimeout(searchTimer);
+  });
+
+  createEffect(open, (isOpen) => {
+    if (!isOpen) {
+      setQuery("");
+      setRemoteMatchedIds(new Set<string>());
+      setRemoteSearching(false);
+    }
+  });
+
+  createEffect(
+    () => query().trim(),
+    (trimmed) => {
+      if (searchTimer) clearTimeout(searchTimer);
+      const seq = ++searchSeq;
+      const search = props.onSearchMessages;
+      if (!search || trimmed.length < 2) {
+        setRemoteMatchedIds(new Set<string>());
+        setRemoteSearching(false);
+        return;
+      }
+      setRemoteSearching(true);
+      searchTimer = setTimeout(() => {
+        void search(trimmed)
+          .then((ids) => {
+            if (seq === searchSeq) setRemoteMatchedIds(ids);
+          })
+          .catch(() => {
+            if (seq === searchSeq) setRemoteMatchedIds(new Set<string>());
+          })
+          .finally(() => {
+            if (seq === searchSeq) setRemoteSearching(false);
+          });
+      }, 200);
+    },
+  );
+
+  const foldedQuery = createMemo(() => foldThreadText(query().trim()));
+  const hasQuery = () => foldedQuery().length > 0;
+  const matchesThread = (thread: ThreadItem) => {
+    const q = foldedQuery();
+    if (!q) return true;
+    return foldThreadText(thread.title).includes(q) || remoteMatchedIds().has(thread.id);
+  };
+  const filteredThreads = createMemo(() => (hasQuery() ? props.threads.filter(matchesThread) : props.threads));
+  const filteredArchived = createMemo(() => (hasQuery() ? props.archived.filter(matchesThread) : []));
+
   return (
-    <DropdownMenu.Root placement="bottom-start" gutter={4}>
+    <DropdownMenu.Root open={open()} onOpenChange={setOpen} placement="bottom-start" gutter={4}>
       <ThreadMenuTrigger {...props} />
       <DropdownMenu.Portal>
         <DropdownMenu.Content class="agent-threads-menu">
+          <Show when={props.threads.length > 0 || props.archived.length > 0}>
+            <div
+              class="agent-threads-menu-search"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+            >
+              <Search class="agent-threads-menu-search-icon" aria-hidden="true" />
+              <input
+                type="text"
+                class="agent-threads-menu-search-input"
+                value={query()}
+                placeholder={t("common.search")}
+                onInput={(event) => setQuery(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Escape") event.stopPropagation();
+                }}
+              />
+              <Show when={query().length > 0}>
+                <button
+                  type="button"
+                  class="agent-threads-menu-search-clear"
+                  aria-label={t("common.close")}
+                  onClick={() => setQuery("")}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </Show>
+            </div>
+          </Show>
           <DropdownMenu.Item disabled={!props.canStartNew} onSelectAfterClose={props.onNew}>
             <MessageCirclePlus aria-hidden="true" />
             {t("conversation.threads.new")}
           </DropdownMenu.Item>
-          <Show when={props.threads.length > 0}>
+          <Show when={props.threads.length > 0 || hasQuery()}>
             <DropdownMenu.Separator />
-            <ThreadMenuList {...props} />
+            <ThreadMenuList
+              {...props}
+              threads={filteredThreads()}
+              archivedMatches={filteredArchived()}
+              searching={remoteSearching()}
+              hasQuery={hasQuery()}
+            />
           </Show>
-          <Show when={props.archived.length > 0 || props.olderArchived}>
+          <Show when={!hasQuery() && (props.archived.length > 0 || props.olderArchived)}>
             <DropdownMenu.Separator />
             <DropdownMenu.Sub>
               <DropdownMenu.SubTrigger>

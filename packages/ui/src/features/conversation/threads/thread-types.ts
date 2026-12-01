@@ -49,6 +49,7 @@ export interface ThreadHeaderProps {
   onRename?: ((id: string, title: string) => void) | undefined;
   onDelete?: ((id: string) => void) | undefined;
   onMoveToSide?: ((id: string) => void) | undefined;
+  onSearchMessages?: ((query: string) => Promise<ReadonlySet<string>>) | undefined;
   tabText?: ThreadTabText | undefined;
   tabIcon?: (() => JSX.Element) | undefined;
 }

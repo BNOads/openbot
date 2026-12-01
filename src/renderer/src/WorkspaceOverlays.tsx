@@ -1134,7 +1134,11 @@ function GlobalMessageSearch() {
   );
   const { globalSearchOpen, searchGlobalMessages, setGlobalSearchVisibility, selectAgent, selectGlobalSearchMessage } =
     useNavigation();
-  const sources = useGlobalSearchSources(globalSearchOpen);
+  const [searchTab, setSearchTab] = createSignal<string>("all");
+  const sources = useGlobalSearchSources(
+    globalSearchOpen,
+    () => globalSearchOpen() && searchTab() === "routines",
+  );
 
   return (
     <GlobalSearchOverlay
@@ -1146,6 +1150,7 @@ function GlobalMessageSearch() {
       actions={sources.actions()}
       onSearchMessages={searchGlobalMessages}
       onSearchFiles={sources.searchFiles()}
+      onTabChange={setSearchTab}
       onOpenChange={setGlobalSearchVisibility}
       onSelectAgent={selectAgent}
       onSelectChannel={sources.openChannel}

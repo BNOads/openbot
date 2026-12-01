@@ -45,7 +45,7 @@ export const INPUT_LIMITS = {
   routineFailureReason: 500,
   agentWaits: 20,
   agentWaitNote: 500,
-  agentTasks: 50,
+  agentTasks: 500,
   agentTaskTitle: 120,
   agentTaskProgress: 500,
   agentTaskError: 2_000,

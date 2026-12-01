@@ -28,7 +28,7 @@ import { usePlatform } from "./platform";
 
 const FILE_SEARCH_LIMIT = 50;
 
-export function useGlobalSearchSources(open: () => boolean) {
+export function useGlobalSearchSources(open: () => boolean, routinesActive: () => boolean = open) {
   const { t, sourceText } = useText();
   const platform = usePlatform();
   const channels = useChannels();
@@ -55,7 +55,7 @@ export function useGlobalSearchSources(open: () => boolean) {
   );
 
   createEffect(
-    () => (open() ? agentList() : null),
+    () => (open() && routinesActive() ? agentList() : null),
     (agents) => {
       const request = ++routineRequest;
       if (!agents) {

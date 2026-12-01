@@ -113,6 +113,7 @@ interface GlobalSearchProps {
   actions?: GlobalSearchAction[];
   onSearchMessages?: PagedSearch<MessageHit>;
   onSearchFiles?: PagedSearch<GlobalSearchFile> | undefined;
+  onTabChange?: ((tab: SearchTab) => void) | undefined;
   onOpenChange: (open: boolean) => void;
   onSelectAgent: (agentId: string) => void;
   onSelectChannel?: (channelId: string) => void;
@@ -558,6 +559,7 @@ function ResultRow(props: { result: GlobalSearchResult; query: string }) {
 export function GlobalSearch(props: GlobalSearchProps) {
   const { t } = useText();
   const [tab, setTab] = createSignal<SearchTab>("all");
+  createEffect(tab, (next) => props.onTabChange?.(next));
   const [query, setQuery] = createSignal("");
   let input: HTMLInputElement | undefined;
   let retryButton: HTMLButtonElement | undefined;
@@ -703,7 +705,7 @@ export function GlobalSearch(props: GlobalSearchProps) {
     const shown = new Set(sections().map((group) => group.key));
     return (
       (messageSearch.pending() && !shown.has("messages")) ||
-      (fileSearch.pending() && !shown.has("files")) ||
+      (fileSearch.pending() && !shown.has("files") && (tab() === "files" || messageSearch.pending())) ||
       (routinesPending() && !shown.has("routines"))
     );
   };

@@ -427,6 +427,8 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
       contextStates: threadContextStates,
       onCompactContext: compactTaskContext(),
       onOpenMainMessage: (messageId) => openAgentMessage(agent.id, messageId),
+      onSearchMessages: (query) =>
+        searchAgentThreadMessages(agent.id, query).then((matches) => new Set(matches.map((match) => match.threadId))),
     });
   });
   const openThreadId = () => threads()?.open?.threadId;
