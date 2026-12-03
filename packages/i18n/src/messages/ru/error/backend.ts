@@ -60,6 +60,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot не удалось загрузить страницу в окне входа. Проверьте подключение к интернету, затем снова откройте окно входа.",
   "error.backend.browserSignInReadFailed": "OpenBot не удалось прочитать вход из окна.",
+  "error.backend.browserSignInSitePrompt":
+    "Этот сайт запрашивает собственное имя пользователя и пароль. OpenBot не может отправить такой вход с этого компьютера.",
   "error.backend.browserStopUnsupported": "Этот удалённый хост не может остановить загрузку страницы.",
   "error.backend.browserLocationFailed": "Не удалось задать местоположение для страницы.",
   "error.backend.browserPermissionsUnsupported": "Этот удаленный хост не может отвечать на запросы местоположения.",
@@ -67,6 +69,8 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "Этот сайт больше не запрашивает вход. Перезагрузите страницу, чтобы попробовать снова.",
   "error.backend.browserHttpSignInUnsupported": "Этот удалённый хост не может принять вход на сайт.",
+  "error.backend.browserElementNotesUnavailable":
+    "Заметки к элементам страницы недоступны на этой вкладке или этом хосте.",
   "error.backend.sharedDataLocalOnly": "Общими данными управляют на компьютере, где работают эти агенты.",
   "error.backend.browserUrlProtocol": "Допускаются только URL браузера с HTTP(S).",
   "error.backend.sunshineNotReady": "Sunshine не стал готов.",
@@ -370,6 +374,8 @@ export const messages = {
   "error.backend.mcpOAuthSignInNeeded":
     "Вход на этот MCP-сервер завершён. Пользователю нужно снова войти на него в OpenBot.",
   "error.backend.mcpServerUnreachable": "OpenBot не смог связаться с сервером. Проверьте URL и сеть.",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot не доверяет сертификату безопасности этого сервера. Убедитесь, что компьютер, на котором работает OpenBot, доверяет ему. Если вы сделали его доверенным после запуска OpenBot, закройте OpenBot на этом компьютере и откройте снова.",
   "error.backend.mcpLocalServerOff":
     "На этом компьютере по адресу {address} не отвечает ни один сервер. Запустите сервер или включите его в приложении, которое его запускает, и повторите попытку.",
   "error.backend.mcpServerBlocked":

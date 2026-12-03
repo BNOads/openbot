@@ -194,6 +194,8 @@ export const messages = {
     "{provider} nie może połączyć się ze swoją usługą. Sprawdź połączenie z internetem. OpenBot spróbuje ponownie.",
   "error.provider.serviceUnreachableRefresh":
     "{provider} nie może połączyć się ze swoją usługą. Sprawdź połączenie z internetem, a potem odśwież dostawców.",
+  "error.provider.serviceUnreachableTryAgain":
+    "{provider} nie może połączyć się ze swoją usługą. Sprawdź połączenie z internetem, a potem spróbuj ponownie.",
   "error.provider.acpStartTimedOut":
     "{provider} nie zakończył uruchamiania w ciągu {seconds} s. Komputer może być zajęty.",
   "error.provider.acpModelsTimedOut":
@@ -235,6 +237,8 @@ export const messages = {
     "OpenCode nie jest zalogowany u dostawcy tego modelu. Wybierz model z etykietą Darmowy albo połącz dostawcę: wklej klucz OpenCode Go w ustawieniach OpenCode albo uruchom `opencode auth login` w terminalu. Potem spróbuj ponownie.",
   "error.provider.opencodeProviderRefused":
     "Dostawca modelu „{provider}” odrzucił żądanie. OpenCode ma klucz do tego dostawcy, więc przyczyną może być Twoja sieć: niektórzy dostawcy blokują VPN, serwery proxy lub niektóre kraje. Wyłącz VPN albo użyj innej sieci, a potem spróbuj ponownie. Jeśli błąd się powtarza, klucz może być nieprawidłowy: uruchom `opencode auth login` w terminalu i wpisz klucz ponownie.",
+  "error.provider.opencodeProviderKeyRefused":
+    "Dostawca modelu „{provider}” odrzucił klucz API, który OpenCode ma dla niego zapisany. Uruchom `opencode auth login` w terminalu i wpisz prawidłowy klucz tego dostawcy. Potem spróbuj ponownie.",
   "error.provider.opencodeFreeModelRefused":
     "OpenCode odrzucił ten darmowy model. Niektóre darmowe modele nie są dostępne w każdym kraju. Wybierz inny model z etykietą Darmowy albo wklej klucz OpenCode Go w ustawieniach OpenCode i wybierz model OpenCode Go.",
   "error.provider.customEndpointKeyRefused":
@@ -255,6 +259,8 @@ export const messages = {
     "OpenCode Go odrzucił żądanie. Nowy klucz API tego nie naprawi. Twój plan OpenCode Go może być nieaktywny albo OpenCode Go może blokować Twoją sieć: niektóre usługi blokują VPN, serwery proxy lub niektóre kraje. Sprawdź w OpenCode Console, czy plan jest aktywny, albo wyłącz VPN, a potem spróbuj ponownie. Możesz też wybrać inny model.",
   "error.provider.opencodeServiceFailure":
     "OpenCode nie ukończył tej tury, ponieważ jego lokalna usługa uległa awarii. Spróbuj ponownie. Jeśli błąd się powtarza, połącz ponownie OpenCode w Ustawieniach.",
+  "error.provider.opencodeEventTooLarge":
+    "OpenCode zatrzymał się, ponieważ agent otworzył plik zbyt duży dla OpenCode. Zatrzymało to pracę wszystkich agentów OpenCode jednocześnie. Wyślij wiadomość ponownie. Poproś agentów, aby nie otwierali plików większych niż około 7 MB.",
   "error.provider.opencodeStillStarting": "OpenCode nie zakończył ładowania na czas. OpenBot spróbuje ponownie.",
   "error.provider.opencodeRateLimited":
     "Dostawca modelu odrzucił żądanie z powodu limitu zapytań. Zaczekaj kilka minut lub wybierz inny model, a potem spróbuj ponownie.\n{detail}",
@@ -319,6 +325,8 @@ export const messages = {
     "{provider} otrzymał wyniki od członków zespołu, a potem zakończył turę bez odpowiedzi. Poproś agenta, aby kontynuował.",
   "error.provider.noAnswerAfterSteps":
     "{provider} wykonał kilka kroków, a potem zakończył turę bez odpowiedzi. Zanim wyślesz tę samą prośbę ponownie, zapytaj agenta, co zrobił.",
+  "error.provider.stepsWithoutAnswer":
+    "{provider} wykonał kilka kroków, ale nie odpowiedział. Zanim spróbujesz ponownie, zapytaj agenta, co zrobił.",
   "error.provider.acpRefusedNoReason": "{provider} zatrzymał się bez odpowiedzi. Wyślij wiadomość ponownie.",
   "error.provider.channelNoAnswer":
     "{provider} zakończył turę bez odpowiedzi. Na kanale kliknij Dalej, aby uruchomić zadanie ponownie, albo Przekaż, aby dać je innemu członkowi.",
@@ -389,6 +397,8 @@ export const messages = {
     "Cursor nie mógł połączyć się ze swoim serwerem przy użyciu Twojego logowania. Sprawdź połączenie z internetem, a potem zaloguj się ponownie do Cursor.",
   "error.provider.cursorNoModels":
     "Cursor nie wysłał listy modeli. Wybierz „Połącz”, aby ponownie zalogować się do Cursor. Jeśli ten komunikat nie znika, sprawdź, czy Twój plan Cursor obejmuje modele.",
+  "error.provider.geminiNoModels":
+    "Gemini nie wysłał listy modeli. Wybierz „Połącz”, aby ponownie zalogować się przez Google. Jeśli ten komunikat nie znika, sprawdź, czy Twoje konto Google może korzystać z Gemini.",
   "error.provider.clineArchivePath": "Archiwum Cline ma nieoczekiwaną ścieżkę.",
   "error.provider.clinePackageMismatch": "Pakiet Cline nie pasuje do katalogu środowisk uruchomieniowych.",
   "error.provider.clineChecksum": "Niezgodna suma kontrolna środowiska uruchomieniowego Cline.",
@@ -416,6 +426,8 @@ export const messages = {
     "Zaloguj się przez Nous Portal lub uruchom `hermes setup` w terminalu, aby używać Hermes.",
   "error.provider.hermesTurnFailed":
     "Hermes nie mógł dokończyć tej tury. Jeśli odpowiedź podaje powód, postępuj zgodnie z nią. Jeśli nie, serwer MCP tego agenta może być niedostępny: sprawdź go w Marketplace, Aplikacje, a potem wyślij wiadomość ponownie.",
+  "error.provider.hermesProviderFailed":
+    "Hermes nie mógł dokończyć tej tury, bo dostawca modelu zwrócił błąd. Postępuj zgodnie z komunikatem dostawcy poniżej albo wybierz inny model dla tego agenta, a potem wyślij wiadomość ponownie.\n{detail}",
   "error.provider.hermesRefused":
     "Hermes odrzucił tę wiadomość, zanim się zaczęła. Wyślij ją ponownie. Jeśli Hermes odrzuca każdą wiadomość, uruchom ponownie OpenBot na komputerze, na którym działa ten agent.",
   "error.provider.hermesConnectionLost":
@@ -431,6 +443,8 @@ export const messages = {
     "Klucz API Anthropic nie ma środków API. Plan Claude nie płaci za zapytania z kluczem API. Doładuj środki w Anthropic Console albo zaloguj się do Claude w Ustawieniach i wybierz konto Claude w menu modeli agenta.",
   "error.provider.claudeAccountNoCredit":
     "Saldo środków na koncie Claude jest za niskie. Niektóre zapytania, na przykład w trybie szybkim, korzystają ze środków na użycie, także gdy plan Claude ma jeszcze limit. Doładuj środki na użycie na koncie Claude albo wybierz inny model w menu modeli agenta.",
+  "error.provider.claudeExternalApiKeyRefused":
+    "Claude Code używa nieprawidłowego klucza API Anthropic zamiast Twojego planu Claude. Usuń klucz z ustawień Claude Code lub ze zmiennych środowiskowych, a następnie uruchom ponownie OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code wysyła zapytania do {host}, nie do Anthropic: ten adres API ustawiają ustawienia Claude Code lub zmienne środowiskowe. {host} odrzucił zapytanie z powodu salda konta, nie z powodu planu Claude. Doładuj konto {host} albo wybierz inny model w menu modeli agenta.\n{detail}",
   "error.provider.claudeServiceBlocked":
@@ -479,6 +493,8 @@ export const messages = {
     "Claude Code nie znalazł zapisanej sesji tego czatu. OpenBot rozpoczął nową sesję Claude Code z historią czatu. Spróbuj ponownie.",
   "error.provider.opencodeSessionMissing":
     "OpenCode nie znalazł zapisanej sesji tego czatu. OpenBot rozpoczął nową sesję OpenCode z historią czatu. Spróbuj ponownie.",
+  "error.provider.sessionTurnLimit":
+    "Usługa modelu pozwala tylko na stałą liczbę tur w jednej sesji, a ten czat ją osiągnął. OpenBot rozpoczął nową sesję {provider} z historią czatu. Spróbuj ponownie.",
   "error.provider.grokSignIn": "Uruchom `grok login` lub ustaw XAI_API_KEY, aby używać Grok.",
   "error.provider.acpSignInNoStart":
     "Dostawca się nie uruchomił, więc logowanie nie mogło się zacząć. Spróbuj ponownie lub uruchom ponownie OpenBot.",
@@ -552,6 +568,7 @@ export const messages = {
   "error.provider.customAgentNotSaved": "Ten własny agent nie jest zapisany. Odśwież listę i spróbuj ponownie.",
   "error.provider.customAgentWorkspaceOnly":
     "{reason}. Blokuje to tryb „Tylko obszar roboczy”. Wybierz „Pełny dostęp”.",
+  "error.provider.customAgentModelsNotListed": "{agent} nie podał listy swoich modeli. {reason}",
   "error.provider.customAgentTooMany": "Możesz zapisać maksymalnie {count} własnych agentów.",
   "error.provider.customAgentEnvValueMissing": "Wpisz wartość dla {name}.",
   "error.provider.off": "Dostawca {provider} jest wyłączony w OpenBot. Najpierw włącz go w ustawieniach dostawców.",
@@ -561,6 +578,8 @@ export const messages = {
     "Nie można odczytać zapisanych ustawień dostawców. Zaktualizuj OpenBot, zanim je zmienisz.",
   "error.provider.useChangeFailed": "Nie udało się zmienić ustawienia dostawcy.",
   "error.provider.accountsUnsupported": "{provider} obsługuje tylko jedno konto.",
+  "error.provider.accountPoolUnsupported":
+    "{provider} nie może rozdzielać agentów między konta. Wybierz konto każdego agenta.",
   "error.provider.accountNeedsConnection": "Połącz {provider}, zanim dodasz kolejne konto.",
   "error.provider.usageResetUnsupported": "{provider} nie może resetować limitów użycia.",
   "error.provider.signOutUnsupported": "OpenBot nie może odłączyć logowania {provider}.",
@@ -604,6 +623,8 @@ export const messages = {
   "error.provider.acpModelNotOffered":
     "{provider} nie oferuje teraz modelu {model}. Wybierz inny model dla tego agenta i spróbuj ponownie.",
   "error.provider.piStopped": "Pi nie działa. Połącz Pi i spróbuj ponownie.",
+  "error.provider.piStartTimeout":
+    "Uruchamianie {provider} trwało zbyt długo. Uruchom ponownie {provider}, aby spróbować jeszcze raz.",
   "error.provider.piSessionMissing": "Plik sesji Pi nie jest dostępny na tym komputerze.",
   "error.provider.piResumeCancelled": "Pi anulował wznowienie sesji. Spróbuj ponownie.",
   "error.provider.piSessionIdentity": "Pi zwrócił inną sesję. Zapisana sesja nie została zastąpiona.",

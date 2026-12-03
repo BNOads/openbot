@@ -61,6 +61,8 @@ export const messages = {
   "error.backend.browserSignInLoadFailed":
     "OpenBot はサインインウィンドウでページを読み込めませんでした。インターネット接続を確認してから、サインインウィンドウをもう一度開いてください。",
   "error.backend.browserSignInReadFailed": "OpenBot はウィンドウからサインインを読み取れませんでした。",
+  "error.backend.browserSignInSitePrompt":
+    "このサイトは独自のユーザー名とパスワードを求めています。OpenBot はこの種類のサインインをこのコンピューターから送信できません。",
   "error.backend.browserStopUnsupported": "このリモートホストはページの読み込みを停止できません。",
   "error.backend.browserLocationFailed": "ページの位置情報を設定できませんでした。",
   "error.backend.browserPermissionsUnsupported": "このリモートホストは位置情報のリクエストに応答できません。",
@@ -68,6 +70,7 @@ export const messages = {
   "error.backend.browserHttpSignInInactive":
     "このサイトはもうサインインを求めていません。ページを再読み込みして、もう一度お試しください。",
   "error.backend.browserHttpSignInUnsupported": "このリモートホストはサイトへのサインインを受け取れません。",
+  "error.backend.browserElementNotesUnavailable": "このタブまたはホストでは、ページ要素のメモを使えません。",
   "error.backend.sharedDataLocalOnly": "共有データは、これらのエージェントを実行しているコンピューターで管理されます。",
   "error.backend.browserUrlProtocol": "HTTP(S) のブラウザー URL のみ使用できます。",
   "error.backend.sunshineNotReady": "Sunshine の準備ができませんでした。",
@@ -383,6 +386,8 @@ export const messages = {
     "この MCP サーバーへのサインインは終了しました。ユーザーは OpenBot でもう一度サインインする必要があります。",
   "error.backend.mcpServerUnreachable":
     "OpenBot はサーバーに接続できませんでした。URL とネットワークを確認してください。",
+  "error.backend.mcpServerCertificateUntrusted":
+    "OpenBot はこのサーバーのセキュリティ証明書を信頼していません。OpenBot を実行しているコンピューターがこの証明書を信頼していることを確認してください。OpenBot の起動後に信頼した場合は、そのコンピューターで OpenBot を終了してから、もう一度開いてください。",
   "error.backend.mcpLocalServerOff":
     "このコンピューターの {address} で応答するサーバーがありません。サーバーを起動するか、サーバーを実行するアプリでオンにしてから、もう一度お試しください。",
   "error.backend.mcpServerBlocked":

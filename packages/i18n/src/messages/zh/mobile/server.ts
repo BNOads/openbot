@@ -109,6 +109,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "等待付款",
   "mobile.server.hosted.state.setup": "正在配置",
   "mobile.server.hosted.state.restoring": "正在恢复数据",
+  "mobile.server.hosted.state.moving": "正在迁移",
   "mobile.server.hosted.state.starting": "正在启动",
   "mobile.server.hosted.state.running": "运行中",
   "mobile.server.hosted.state.stopped": "已停止",
@@ -842,7 +843,8 @@ export const messages = {
   "mobile.server.connectors.telegram.directTitle": "私聊",
   "mobile.server.connectors.telegram.groupDescription": "人们提及机器人或回复它的消息。",
   "mobile.server.connectors.telegram.directDescription": "该聊天中的所有消息都会交给 Telegram 调度助手。",
-  "mobile.server.connectors.telegram.helpRemoved": "OpenBot 机器人已不在该聊天中。请断开该聊天，然后重新添加机器人。",
+  "mobile.server.connectors.telegram.helpRemoved":
+    "机器人已被移除，或该群组已变为超级群组。请用「关联其他聊天」重新关联。",
   "mobile.server.connectors.telegram.helpRelay":
     "{host} 上的 OpenBot 无法接收 Telegram 消息。请在 {host} 上登录，在“服务器设置”中为服务器命名，并保持 OpenBot 打开。",
   "mobile.server.connectors.telegram.helpError": "OpenBot 无法连接到该聊天。请重新连接，或断开该聊天。",
@@ -1220,9 +1222,13 @@ export const messages = {
   "mobile.server.mcp.testDescription": "用这些设置连接一次并显示工具数量，不会保存任何内容。",
   "mobile.server.mcp.testFailed": "该 MCP 服务器没有响应。",
   "mobile.server.mcp.connected": { other: "已连接 · {count} 个工具" },
+  "mobile.server.mcp.noTools":
+    "已连接，但服务器没有提供任何工具。请在该服务自己的设置中检查启用了哪些工具，然后重新测试。",
   "mobile.server.mcp.signInOnComputer": "该 MCP 服务器要求登录。请在电脑上的 OpenBot 中登录，然后重新测试。",
   "mobile.server.mcp.signIn": "登录",
   "mobile.server.mcp.signInHere": "此 MCP 服务器要求你登录。点按登录，然后再次测试。",
+  "mobile.server.mcp.signInNotOffered":
+    "此服务器不允许 OpenBot 登录。在地址或请求头中接受密钥的服务器无需登录：点按测试连接，查看它能否找到工具。如果找不到任何工具，请使用其他方式连接，例如本地 MCP 服务器。",
   "mobile.server.mcp.signedInDescription": "{server} 已登录该 MCP 服务器。",
   "mobile.server.mcp.signOut": "退出登录",
   "mobile.server.mcp.saveFailed": "无法保存更改，请重试。",

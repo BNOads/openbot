@@ -384,7 +384,7 @@ function shortcutLetter(key: string, code: string): string {
 
 const COMMAND_MODIFIERS = 2 | 4;
 
-type BrowserDialogType = "alert" | "confirm" | "prompt";
+type BrowserDialogType = "alert" | "confirm";
 
 export interface BrowserDialog {
   id: string;
@@ -535,8 +535,9 @@ export class BrowserCdpEngine {
               const labelledBy = (this.getAttribute('aria-labelledby') ?? '').split(/\\s+/).map((id) => (id && this.getRootNode().getElementById?.(id)?.textContent) || '');
               const named = words([this.id, this.name, this.getAttribute('aria-label') ?? '', this.getAttribute('placeholder') ?? '', this.title, ...[...(this.labels ?? [])].map((label) => label.textContent ?? ''), ...labelledBy].join(' '));
               const codeWord = /totp|\\b(?:otp|2fa|mfa)+(?:code|token|pin)?\\b|\\bauthenticator\\b|\\bauthentication ?(?:app|code)\\b|\\bone ?time ?(?:code|password|passcode|pin)\\b|\\bverification ?code\\b|\\btwo ?(?:factor|step)\\b|\\bmulti ?factor\\b/;
-              const authenticatorForm = () => { const text = words(this.form?.innerText ?? ''); return /\\bauthenticator\\b|\\bauthentication ?app\\b|\\btotp\\b/.test(text) && !/\\be ?mail(?:ed)?\\b|\\bsms\\b|\\btext (?:message|messaged)\\b|\\btexted\\b/.test(text); };
-              const oneTimeCode = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/).includes('one-time-code') || (['text', 'tel', 'number'].includes(this.type) && (codeWord.test(named) || (/\\b(?:pass)?code\\b/.test(named) && authenticatorForm())) && !/backup|recovery|mail|phone|sms|name|label|promo|coupon|voucher|discount|gift|invite|referral|zip|postal|country|card|cvc|cvv|csc/.test(named));
+              const otherInput = (node) => [...node.querySelectorAll('input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="image"], [type="reset"])')].some((element) => element !== this && element.checkVisibility({ visibilityProperty: true }));
+              const authenticatorText = () => { for (let node = this.form ?? this.parentElement; node && node !== this.ownerDocument.body && node !== this.ownerDocument.documentElement; node = node.parentElement) { if (node !== this.form && otherInput(node)) return false; const text = words(node.innerText ?? ''); if (/\\be ?mail(?:ed)?\\b|\\bsms\\b|\\btext (?:message|messaged)\\b|\\btexted\\b/.test(text)) return false; if (/\\bauthenticator\\b|\\bauthentication ?app\\b|\\btotp\\b/.test(text)) return true; if (node.matches('dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]') || node.querySelector('h1, h2, h3, h4, h5, h6, [role="heading"]')) return false; } return false; };
+              const oneTimeCode = (this.getAttribute('autocomplete') ?? '').toLowerCase().split(/\\s+/).includes('one-time-code') || (['text', 'tel', 'number'].includes(this.type) && (codeWord.test(named) || (/\\b(?:pass)?code\\b/.test(named) && authenticatorText())) && !/backup|recovery|mail|phone|sms|name|label|promo|coupon|voucher|discount|gift|invite|referral|zip|postal|country|card|cvc|cvv|csc/.test(named));
               const shown = (element) => element.checkVisibility({ visibilityProperty: true });
               const formInputs = [...(this.form?.elements ?? [])].filter((element) => element.localName === 'input' && element !== this);
               const hiddenPassword = this.type === 'password' && !shown(this) && formInputs.some((element) => ['text', 'email', 'tel'].includes(element.type) && !element.disabled && !element.readOnly && shown(element)) && !formInputs.some((element) => element.type === 'password' && shown(element));
@@ -942,8 +943,7 @@ export class BrowserCdpEngine {
   readonly #scope = Scope.makeUnsafe();
   #activeLeases = 0;
   readonly #dialogWatches = new Set<DialogWatch>();
-  /** The open dialog. Tracked only while this engine owns the debugger and has `Page` enabled. */
-  #dialog: (BrowserDialog & { owner: BrowserDialogOwner | undefined; sessionId?: string | undefined; defaultPrompt?: string | undefined }) | undefined;
+  #dialog: (BrowserDialog & { owner: BrowserDialogOwner | undefined }) | undefined;
   #dialogChanged = Deferred.makeUnsafe<void>();
   readonly #dialogListeners = new Set<() => void>();
   #viewDialogWatches = 0;
@@ -1002,8 +1002,8 @@ export class BrowserCdpEngine {
           this.#targetSessions.set(targetId, { sessionId: attachedSessionId, url: stringValue(targetInfo?.url) });
         }
       }
-      if (method === "Page.javascriptDialogOpening" && isRecord(params)) this.#dialogOpened(params, sessionId);
-      if (method === "Page.javascriptDialogClosed") this.#dialogClosed();
+      if (method === "Page.javascriptDialogOpening" && !sessionId && isRecord(params)) this.#dialogOpened(params);
+      if (method === "Page.javascriptDialogClosed" && !sessionId) this.#dialogClosed();
       if (method === "Target.detachedFromTarget" && isRecord(params)) {
         this.#forgetTargetSession(stringValue(params.sessionId));
       }
@@ -1094,13 +1094,6 @@ export class BrowserCdpEngine {
         boundSerializedSnapshot(snapshot);
         const retainedRefs = new Set(snapshot.elements.map((element) => element.ref));
         this.#targets = new Map([...parsed.targets].filter(([ref]) => retainedRefs.has(ref)));
-        snapshot.elements.forEach((element, index) => {
-          const record = parsed.targets.get(element.ref);
-          if (record) {
-            this.#targets.set(`@e${index + 1}`, record);
-            this.#targets.set(`e${index + 1}`, record);
-          }
-        });
         this.#lastSnapshot = snapshot;
         const emptyPage =
           parsed.elements.length === 0 &&
@@ -1147,7 +1140,7 @@ export class BrowserCdpEngine {
   ): Effect.fn.Return<void, BrowserOperationError> {
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        const resolved = yield* this.#resolveTargetEffect(send, target, deadline);
+        const resolved = yield* this.#resolveTargetEffect(send, target, deadline, false, true, true);
         const element = resolved.backendNodeId;
         const button = options.button ?? "left";
         const totalClicks = options.clickCount ?? 1;
@@ -1210,16 +1203,7 @@ export class BrowserCdpEngine {
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
         const resolved = yield* this.#resolveTargetEffect(send, target, deadline);
-        if (!resolved.backendNodeId) {
-          yield* browserSync(() => assertBeforeDeadline(deadline));
-          onDispatch?.();
-          const from = this.#pointerIn(undefined);
-          this.#pointer = { point: { x: resolved.x, y: resolved.y }, sessionId: undefined };
-          yield* dispatchMouseClick(send, { x: resolved.x, y: resolved.y }, "left", 1, 0, undefined, from);
-          yield* waitForFrame(send, undefined, deadline, DROP_FRAME_SCRIPT);
-          yield* this.#typeFocusedWithSend(send, text, options.submit === true, deadline, onDispatch);
-          return;
-        }
+        if (!resolved.backendNodeId) return yield* browserFailure(new Error("Typing requires an element target."));
         const chain = yield* this.#focusChain(send, resolved.backendNodeId, resolved.sessionId);
         const checkFocus = (
           key:
@@ -1331,7 +1315,7 @@ export class BrowserCdpEngine {
     progress: BrowserFillFieldsProgress,
     checkPolicy: () => void,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    if (!this.#lastSnapshot || (revision !== 0 && this.#lastSnapshot.revision !== revision))
+    if (!this.#lastSnapshot || this.#lastSnapshot.revision !== revision)
       return yield* fillFieldsFailure("stale_snapshot");
     const generation = this.#navigationGeneration;
     const origin = yield* browserSync(() => new URL(this.#contents.getURL()).origin);
@@ -1375,14 +1359,9 @@ export class BrowserCdpEngine {
             for (const [index, field] of fields.entries()) {
               progress.failedIndex = index;
               yield* checkDocument();
-              const trimmedFieldRef = field.ref.trim();
-              const normalizedFieldRef = /^@?e[1-9]\d*$/iu.test(trimmedFieldRef)
-                ? `@e${trimmedFieldRef.replace(/^@?e/iu, "")}`
-                : trimmedFieldRef;
-              const record = this.#targets.get(normalizedFieldRef) ?? this.#targets.get(field.ref);
+              const record = this.#targets.get(field.ref);
               if (!record || record.targetId) return yield* fillFieldsFailure("invalid_target");
-              const target: BrowserTarget = { kind: "ref", ref: normalizedFieldRef, revision };
-              // A hidden or changed ref fails here before any input. Report a fixed reason code.
+              const target: BrowserTarget = { kind: "ref", ref: field.ref, revision };
               const resolved = yield* this.#resolveElementEffect(send, target, deadline).pipe(
                 Effect.catch(() =>
                   Effect.fail(fillFieldsFailure(Date.now() >= deadline ? "deadline" : "invalid_target")),
@@ -1465,43 +1444,25 @@ export class BrowserCdpEngine {
     deadline?: number,
     onDispatch?: ActionDispatch,
   ): Effect.fn.Return<void, BrowserOperationError> {
+    const characters = [...text.replace(/\r\n?/g, "\n")];
     yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        yield* this.#typeFocusedWithSend(send, text, submit, deadline, onDispatch);
+        yield* browserSync(() => assertBeforeDeadline(deadline));
+        onDispatch?.();
+        let sent = 0;
+        for (const character of characters) {
+          yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
+          if (character === "\n") yield* dispatchShortcut(send, "Enter");
+          else if (character === "\t") yield* dispatchShortcut(send, "Tab");
+          else yield* dispatchTextKey(send, character);
+          sent += 1;
+        }
+        if (submit) {
+          yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
+          yield* dispatchShortcut(send, "Enter");
+        }
       }),
     );
-  });
-
-  readonly #typeFocusedWithSend = Effect.fn("BrowserCdp.typeFocusedWithSend")(function* (
-    this: BrowserCdpEngine,
-    send: SendCommand,
-    text: string,
-    submit: boolean,
-    deadline?: number,
-    onDispatch?: ActionDispatch,
-  ): Effect.fn.Return<void, BrowserOperationError> {
-    const characters = [...text.replace(/\r\n?/g, "\n")];
-    const focused = yield* this.#focusedWorld(send).pipe(
-      Effect.catch(() => Effect.succeed<{ contextId?: number; sessionId?: string }>({})),
-    );
-    const sessionId = focused.sessionId;
-    yield* browserSync(() => assertBeforeDeadline(deadline));
-    onDispatch?.();
-    let sent = 0;
-    for (const character of characters) {
-      // Each keystroke is its own event, so a deadline reached part way through leaves what the
-      // page already took. Reporting only that the action timed out would let a caller repeat a
-      // send that half happened, which in a spreadsheet writes the data twice.
-      yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
-      if (character === "\n") yield* dispatchShortcut(send, "Enter", sessionId);
-      else if (character === "\t") yield* dispatchShortcut(send, "Tab", sessionId);
-      else yield* dispatchTextKey(send, character, sessionId);
-      sent += 1;
-    }
-    if (submit) {
-      yield* browserSync(() => assertTypingProgressBeforeDeadline(deadline, sent, characters.length));
-      yield* dispatchShortcut(send, "Enter", sessionId);
-    }
   });
 
   readonly press = Effect.fn("BrowserCdp.press")(function* (
@@ -1983,14 +1944,8 @@ export class BrowserCdpEngine {
   ): Effect.fn.Return<BrowserUploadAssignment, BrowserOperationError> {
     return yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        const resolved = yield* this.#resolveUploadNodeOrPointEffect(send, target);
-        if (resolved.backendNodeId === undefined) {
-          return yield* this.#identifyRootUploadDocumentEffect(send);
-        }
-        return yield* this.#identifyUploadTargetEffect(send, {
-          backendNodeId: resolved.backendNodeId,
-          ...(resolved.sessionId === undefined ? {} : { sessionId: resolved.sessionId }),
-        });
+        const resolved = yield* this.#resolveElementEffect(send, target);
+        return yield* this.#identifyUploadTargetEffect(send, resolved);
       }),
     );
   });
@@ -2014,127 +1969,33 @@ export class BrowserCdpEngine {
     }
     return yield* this.#leaseEffect((send) =>
       Effect.gen({ self: this }, function* () {
-        const resolved = yield* this.#resolveUploadNodeOrPointEffect(send, target, deadline);
-        const assignment =
-          resolved.backendNodeId !== undefined
-            ? yield* this.#identifyUploadTargetEffect(send, {
-                backendNodeId: resolved.backendNodeId,
-                ...(resolved.sessionId === undefined ? {} : { sessionId: resolved.sessionId }),
-              })
-            : yield* this.#identifyRootUploadDocumentEffect(send);
+        const resolved = yield* this.#resolveElementEffect(send, target, deadline);
+        const assignment = yield* this.#identifyUploadTargetEffect(send, resolved);
         onTargetResolved?.(assignment);
-        if (resolved.backendNodeId === undefined) {
-          yield* this.#uploadPointThroughChooserEffect(
-            send,
-            { x: resolved.x, y: resolved.y, ...(resolved.sessionId === undefined ? {} : { sessionId: resolved.sessionId }) },
-            paths,
-            deadline,
-            onDispatch,
-          );
-          return assignment;
-        }
-        const elementRef = {
-          backendNodeId: resolved.backendNodeId,
-          ...(resolved.sessionId === undefined ? {} : { sessionId: resolved.sessionId }),
-        };
-        const directFileInputId = yield* this.#findNestedOrControlFileInputEffect(send, elementRef);
+        const isFileInput = yield* this.#callOnNode(
+          send,
+          resolved.backendNodeId,
+          "function() { return this.localName === 'input' && this.type === 'file'; }",
+          [],
+          resolved.sessionId,
+        );
         yield* browserSync(() => assertBeforeDeadline(deadline));
-        if (directFileInputId !== null) {
-          onDispatch?.();
-          yield* this.#clearFileInputEffect(send, directFileInputId, resolved.sessionId);
-          yield* send(
-            "DOM.setFileInputFiles",
-            { backendNodeId: directFileInputId, files: paths },
-            resolved.sessionId,
-          );
+        if (isFileInput !== true) {
+          yield* this.#uploadThroughChooserEffect(send, resolved, paths, deadline, onDispatch);
           return assignment;
         }
-        yield* this.#uploadThroughChooserEffect(send, elementRef, paths, deadline, onDispatch);
+        onDispatch?.();
+        yield* this.#clearFileInputEffect(send, resolved.backendNodeId, resolved.sessionId);
+        yield* send(
+          "DOM.setFileInputFiles",
+          { backendNodeId: resolved.backendNodeId, files: paths },
+          resolved.sessionId,
+        );
         return assignment;
       }),
     );
   });
 
-  readonly #resolveUploadNodeOrPointEffect = Effect.fn("BrowserCdp.resolveUploadNodeOrPoint")(function* (
-    this: BrowserCdpEngine,
-    send: SendCommand,
-    target: BrowserTarget,
-    deadline?: number,
-  ): Effect.fn.Return<
-    { backendNodeId?: number; sessionId?: string | undefined; x: number; y: number },
-    BrowserOperationError
-  > {
-    const resolved = yield* this.#resolveTargetEffect(send, target, deadline);
-    if (resolved.backendNodeId !== undefined) return resolved;
-    // Point target: try mapping coordinates to the underlying DOM node so direct <input type="file">
-    // or <label> dropzones work immediately, while still falling back to chooser click at (x, y).
-    const metrics = yield* send("Page.getLayoutMetrics").pipe(Effect.catch(() => Effect.succeed<CdpResult>({})));
-    const viewport = recordValue(metrics.cssLayoutViewport);
-    const hit = yield* send("DOM.getNodeForLocation", {
-      x: Math.round(resolved.x + numberValue(viewport?.pageX)),
-      y: Math.round(resolved.y + numberValue(viewport?.pageY)),
-      includeUserAgentShadowDOM: true,
-    }).pipe(Effect.catch(() => Effect.succeed<CdpResult>({})));
-    const hitId = numberValue(hit.backendNodeId);
-    return hitId ? { backendNodeId: hitId, x: resolved.x, y: resolved.y } : resolved;
-  });
-
-  readonly #findNestedOrControlFileInputEffect = Effect.fn("BrowserCdp.findNestedOrControlFileInput")(function* (
-    this: BrowserCdpEngine,
-    send: SendCommand,
-    resolved: { backendNodeId: number; sessionId?: string | undefined },
-  ): Effect.fn.Return<number | null, BrowserOperationError> {
-    const executionContextId =
-      (yield* this.#nodeFrameContextId(send, resolved.backendNodeId, resolved.sessionId).pipe(
-        Effect.catch(() => Effect.succeed(undefined)),
-      )) ?? (yield* automationContextId(send, resolved.sessionId));
-    const obj = yield* send(
-      "DOM.resolveNode",
-      { backendNodeId: resolved.backendNodeId, executionContextId },
-      resolved.sessionId,
-    ).pipe(Effect.catch(() => Effect.succeed<CdpResult>({})));
-    const objectId = stringValue(recordValue(obj.object)?.objectId);
-    if (!objectId) return null;
-    return yield* Effect.gen({ self: this }, function* () {
-      const targetNodeRes = yield* send(
-        "Runtime.callFunctionOn",
-        {
-          objectId,
-          functionDeclaration: `function() {
-            if (this.localName === 'input' && this.type === 'file') return this;
-            if (this.localName === 'label' && this.control?.localName === 'input' && this.control.type === 'file') return this.control;
-            const inputs = this.querySelectorAll ? [...this.querySelectorAll('input[type="file"]')] : [];
-            if (inputs.length === 1) return inputs[0];
-            return null;
-          }`,
-          returnByValue: false,
-        },
-        resolved.sessionId,
-      ).pipe(Effect.catch(() => Effect.succeed<CdpResult>({})));
-      const fileObjectId = stringValue(recordValue(targetNodeRes.result)?.objectId);
-      if (!fileObjectId) return null;
-      return yield* Effect.gen(function* () {
-        const described = yield* send("DOM.describeNode", { objectId: fileObjectId, depth: 0 }, resolved.sessionId);
-        return numberValue(recordValue(described.node)?.backendNodeId) || null;
-      }).pipe(Effect.ensuring(send("Runtime.releaseObject", { objectId: fileObjectId }, resolved.sessionId).pipe(Effect.ignore)));
-    }).pipe(Effect.ensuring(send("Runtime.releaseObject", { objectId }, resolved.sessionId).pipe(Effect.ignore)));
-  });
-
-  readonly #identifyRootUploadDocumentEffect = Effect.fn("BrowserCdp.identifyRootUploadDocument")(function* (
-    this: BrowserCdpEngine,
-    send: SendCommand,
-  ): Effect.fn.Return<BrowserUploadAssignment, BrowserOperationError> {
-    const doc = yield* send("DOM.getDocument", { depth: 0 });
-    const backendNodeId = numberValue(recordValue(doc.root)?.backendNodeId);
-    if (!backendNodeId) return yield* browserFailure(new Error("Unable to identify the upload document."));
-    return yield* this.#identifyUploadTargetEffect(send, { backendNodeId });
-  });
-
-  /**
-   * Pages such as GitHub's comment box make their file input only when a button is clicked, so there
-   * is no input to target. Click the target with the chooser intercepted and set the files on the input
-   * that opened it. Interception is on only for this click: a person's own clicks keep the dialog.
-   */
   readonly #uploadThroughChooserEffect = Effect.fn("BrowserCdp.uploadThroughChooser")(function* (
     this: BrowserCdpEngine,
     send: SendCommand,
@@ -2143,28 +2004,14 @@ export class BrowserCdpEngine {
     deadline?: number,
     onDispatch?: ActionDispatch,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    // Allow clicking through decorative overlays (<p>, <div>, <iframe> children) inside upload dropzones.
-    const point = yield* this.#elementPointEffect(
+    const { sessionId, ...point } = yield* this.#elementPointEffect(
       send,
       resolved.backendNodeId,
-      false,
+      true,
       resolved.sessionId,
     );
-    yield* this.#uploadPointThroughChooserEffect(send, point, paths, deadline, onDispatch);
-  });
-
-  readonly #uploadPointThroughChooserEffect = Effect.fn("BrowserCdp.uploadPointThroughChooser")(function* (
-    this: BrowserCdpEngine,
-    send: SendCommand,
-    point: { x: number; y: number; sessionId?: string | undefined },
-    paths: string[],
-    deadline?: number,
-    onDispatch?: ActionDispatch,
-  ): Effect.fn.Return<void, BrowserOperationError> {
-    const { sessionId, ...coordinates } = point;
-    // Interception needs the Page domain, and turning it off again on the root session would also end
-    // the live view's screencast. The root frame's chooser is intercepted on a session of its own.
     const attachOwnSession = Effect.gen(function* () {
+      if (sessionId !== undefined) return undefined;
       const info = yield* send("Target.getTargetInfo");
       const targetId = stringValue(recordValue(info.targetInfo)?.targetId);
       const attached = yield* send("Target.attachToTarget", { targetId, flatten: true });
@@ -2172,30 +2019,19 @@ export class BrowserCdpEngine {
       if (!ownSessionId) return yield* browserFailure(new Error("Unable to intercept the file chooser."));
       return ownSessionId;
     });
-    const childSessions = [...this.#targetSessions.values()].map((t) => t.sessionId);
-    const knownSessions = new Set<string | undefined>([undefined, sessionId, ...childSessions]);
     yield* Effect.acquireUseRelease(
       attachOwnSession,
       (ownSessionId) =>
         Effect.gen({ self: this }, function* () {
-          knownSessions.add(ownSessionId);
-          const interceptSessions = [...new Set([ownSessionId, ...(sessionId ? [sessionId] : []), ...childSessions])];
-          const chooser = Deferred.makeUnsafe<{ params: DynamicRecord; eventSessionId?: string } | null>();
+          const chooserSessionId = ownSessionId ?? sessionId;
+          const chooser = Deferred.makeUnsafe<DynamicRecord | null>();
           const stopWaitingForChooser = yield* browserSync(() => {
             let stopWaitingForChooser = () => undefined;
             const debuggerClient = this.#contents.debugger;
             const listener = (_event: Electron.Event, method: string, params: unknown, messageSessionId?: string) => {
-              if (method !== "Page.fileChooserOpened" || !knownSessions.has(messageSessionId)) return;
-              const rec = recordValue(params);
-              if (!rec) return;
+              if (method !== "Page.fileChooserOpened" || messageSessionId !== chooserSessionId) return;
               stopWaitingForChooser();
-              Deferred.doneUnsafe(
-                chooser,
-                Effect.succeed({
-                  params: rec,
-                  ...(messageSessionId === undefined ? {} : { eventSessionId: messageSessionId }),
-                }),
-              );
+              Deferred.doneUnsafe(chooser, Effect.succeed(recordValue(params) ?? null));
             };
             const timeout = setTimeout(
               () => {
@@ -2212,36 +2048,32 @@ export class BrowserCdpEngine {
             return stopWaitingForChooser;
           });
           yield* Effect.gen({ self: this }, function* () {
-            for (const targetSessionId of interceptSessions) {
-              yield* send("Page.enable", {}, targetSessionId).pipe(Effect.ignore);
-              yield* send("Page.setInterceptFileChooserDialog", { enabled: true }, targetSessionId).pipe(Effect.ignore);
-            }
+            yield* send("Page.enable", {}, chooserSessionId);
+            yield* send("Page.setInterceptFileChooserDialog", { enabled: true }, chooserSessionId);
             yield* browserSync(() => assertBeforeDeadline(deadline));
             onDispatch?.();
-            yield* dispatchMouseClick(send, coordinates, "left", 1, 0, sessionId);
+            yield* dispatchMouseClick(send, point, "left", 1, 0, sessionId);
             const opened = yield* Deferred.await(chooser);
             if (!opened) {
               return yield* browserFailure(
                 new Error("The target was clicked but did not open a file chooser. Take a fresh snapshot."),
               );
             }
-            const backendNodeId = numberValue(opened.params.backendNodeId);
+            const backendNodeId = numberValue(opened.backendNodeId);
             if (!backendNodeId) return yield* browserFailure(new Error("The file chooser has no file input."));
-            if (opened.params.mode === "selectSingle" && paths.length > 1)
+            if (opened.mode === "selectSingle" && paths.length > 1)
               return yield* browserFailure(new Error("The file chooser accepts only one file."));
-            const fileSessionId = opened.eventSessionId ?? ownSessionId;
-            yield* this.#clearFileInputEffect(send, backendNodeId, fileSessionId);
-            yield* send("DOM.setFileInputFiles", { backendNodeId, files: paths }, fileSessionId);
+            yield* this.#clearFileInputEffect(send, backendNodeId, chooserSessionId);
+            yield* send("DOM.setFileInputFiles", { backendNodeId, files: paths }, chooserSessionId);
           }).pipe(
             Effect.ensuring(
               Effect.gen(function* () {
                 stopWaitingForChooser();
-                for (const targetSessionId of interceptSessions) {
-                  if (targetSessionId === ownSessionId) continue;
-                  yield* send("Page.setInterceptFileChooserDialog", { enabled: false }, targetSessionId).pipe(
-                    Effect.ignore,
-                  );
-                }
+                if (ownSessionId) return;
+                yield* send("Page.setInterceptFileChooserDialog", { enabled: false }, chooserSessionId).pipe(
+                  Effect.ignore,
+                );
+                yield* send("Page.disable", {}, chooserSessionId).pipe(Effect.ignore);
               }),
             ),
           );
@@ -2365,7 +2197,7 @@ export class BrowserCdpEngine {
 
   get dialog(): BrowserDialog | undefined {
     if (!this.#dialog) return undefined;
-    const { owner: _owner, sessionId: _sessionId, defaultPrompt: _defaultPrompt, ...dialog } = this.#dialog;
+    const { owner: _owner, ...dialog } = this.#dialog;
     return dialog;
   }
 
@@ -2414,19 +2246,10 @@ export class BrowserCdpEngine {
     id: string,
     accept: boolean,
   ): Effect.fn.Return<void, BrowserOperationError> {
-    const dialogSessionId = this.#dialog?.sessionId;
-    const promptText = this.#dialog?.type === "prompt" && accept ? (this.#dialog.defaultPrompt ?? "") : undefined;
     const answered = yield* browserCall(() =>
-      this.#contents.debugger
-        .sendCommand(
-          "Page.handleJavaScriptDialog",
-          { accept, ...(promptText === undefined ? {} : { promptText }) },
-          dialogSessionId,
-        )
-        .then(() => {
-          // In the same task as the answer, before the page can open its next dialog.
-          this.#contents.emit(CANCEL_DIALOGS_EVENT);
-        }),
+      this.#contents.debugger.sendCommand("Page.handleJavaScriptDialog", { accept }).then(() => {
+        this.#contents.emit(CANCEL_DIALOGS_EVENT);
+      }),
     ).pipe(
       Effect.as(true),
       Effect.catch(() => Effect.succeed(false)),
@@ -2483,10 +2306,9 @@ export class BrowserCdpEngine {
     if (this.#dialog) this.#detachOwnedDebugger();
   }
 
-  #dialogOpened(params: DynamicRecord, sessionId?: string): void {
+  #dialogOpened(params: DynamicRecord): void {
     const type = stringValue(params.type);
-    // Electron answers `beforeunload` itself, with no box.
-    if (type !== "alert" && type !== "confirm" && type !== "prompt") return;
+    if (type !== "alert" && type !== "confirm") return;
     if (this.#dialogsReleased) {
       this.#dialogBoxPending = true;
       this.#detachOwnedDebugger();
@@ -2494,19 +2316,13 @@ export class BrowserCdpEngine {
     }
     const watch = [...this.#dialogWatches].at(-1);
     const agent = watch !== undefined && this.#ownsDebugger && this.#contents.listenerCount(CANCEL_DIALOGS_EVENT) > 0;
-    const defaultPrompt = isString(params.defaultPrompt) ? params.defaultPrompt : undefined;
     const dialog: BrowserDialog = {
       id: randomUUID(),
       type,
       message: redactText(this.#cardScrub.text(stringValue(params.message))).slice(0, DIALOG_MESSAGE_LIMIT),
       agent,
     };
-    this.#dialog = {
-      ...dialog,
-      owner: agent ? watch.owner : undefined,
-      ...(sessionId === undefined ? {} : { sessionId }),
-      ...(defaultPrompt === undefined ? {} : { defaultPrompt }),
-    };
+    this.#dialog = { ...dialog, owner: agent ? watch.owner : undefined };
     this.#dialogBoxPending = true;
     for (const current of this.#dialogWatches) Deferred.doneUnsafe(current.opened, Effect.succeed(dialog));
     this.#signalDialogChange();
@@ -3428,6 +3244,7 @@ export class BrowserCdpEngine {
     deadline?: number,
     allowNonActionableRole = false,
     describeAmbiguity = true,
+    plainTextFallback = false,
   ): Effect.fn.Return<
     { backendNodeId?: number; sessionId?: string | undefined; x: number; y: number },
     BrowserOperationError
@@ -3460,17 +3277,10 @@ export class BrowserCdpEngine {
       return { x: target.x, y: target.y };
     }
     if (target.kind === "ref") {
-      const isShortRef = /^@?e[1-9]\d*$/iu.test(target.ref.trim());
-      if (
-        !this.#lastSnapshot ||
-        (!isShortRef && target.revision !== 0 && target.revision !== this.#lastSnapshot.revision)
-      ) {
+      if (!this.#lastSnapshot || target.revision !== this.#lastSnapshot.revision) {
         return yield* browserFailure(new Error("Stale browser reference. Take a fresh snapshot before acting."));
       }
-      const normalizedRef = isShortRef
-        ? `@e${target.ref.trim().replace(/^@?e/iu, "")}`
-        : target.ref;
-      const record = this.#targets.get(normalizedRef) ?? this.#targets.get(target.ref);
+      const record = this.#targets.get(target.ref);
       const sessionId = record?.targetId ? this.#targetSessions.get(record.targetId)?.sessionId : undefined;
       if (!record || (record.targetId && sessionId === undefined))
         return yield* browserFailure(new Error("Element reference is no longer available. Take a fresh snapshot."));
@@ -3484,14 +3294,7 @@ export class BrowserCdpEngine {
         const current =
           record.ownFrame && contextId === undefined
             ? null
-            : yield* this.#targetFingerprint(
-                send,
-                record.backendNodeId,
-                sessionId,
-                record.drawnOnly,
-                contextId,
-                record.fileInput === true,
-              ).pipe(
+            : yield* this.#targetFingerprint(send, record.backendNodeId, sessionId, record.drawnOnly, contextId).pipe(
                 Effect.catch(() => Effect.succeed(null)),
               );
         yield* browserSync(() => assertBeforeDeadline(deadline));
@@ -3599,6 +3402,40 @@ export class BrowserCdpEngine {
     const navigationGeneration = this.#navigationGeneration;
     const candidates: SemanticMatch[] = [];
     const seen = new Set<string>();
+    const collectTextMatches = (
+      capture: SnapshotTarget,
+      textTarget: Extract<BrowserTarget, { kind: "text" }>,
+      plainText: boolean,
+    ) =>
+      Effect.gen(function* () {
+        const objectIds = yield* visibleTextObjectMatches(send, capture, textTarget, deadline, limit, plainText).pipe(
+          skipGoneFrame(capture.sessionId, []),
+        );
+        yield* Effect.gen(function* () {
+          for (const objectId of objectIds) {
+            const candidate = yield* describedMatch(send, objectId, capture, textTarget.text).pipe(
+              skipGoneFrame(capture.sessionId, undefined),
+            );
+            if (!candidate) continue;
+            const key = `${capture.targetId ?? "main"}:${candidate.backendNodeId}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            candidates.push(candidate);
+            if (candidates.length >= limit) break;
+          }
+        }).pipe(
+          Effect.ensuring(
+            Effect.gen(function* () {
+              yield* Effect.all(
+                objectIds
+                  .map((objectId) => send("Runtime.releaseObject", { objectId }, capture.sessionId).pipe(Effect.ignore))
+                  .map((operation) => Effect.exit(operation)),
+                { concurrency: "unbounded" },
+              );
+            }).pipe(Effect.orDie),
+          ),
+        );
+      });
     for (const capture of this.#snapshotTargets(Number.POSITIVE_INFINITY)) {
       for (const candidate of yield* semanticAxMatches(
         send,
@@ -3615,36 +3452,15 @@ export class BrowserCdpEngine {
         if (candidates.length >= limit) break;
       }
       if (candidates.length >= limit) break;
-      if (target.kind === "text") {
-        const objectIds = yield* visibleTextObjectMatches(send, capture, target, deadline, limit).pipe(
-          skipGoneFrame(capture.sessionId, []),
-        );
-        yield* Effect.gen({ self: this }, function* () {
-          for (const objectId of objectIds) {
-            const candidate = yield* describedMatch(send, objectId, capture, target.text).pipe(
-              skipGoneFrame(capture.sessionId, undefined),
-            );
-            if (!candidate) continue;
-            const key = `${capture.targetId ?? "main"}:${candidate.backendNodeId}`;
-            if (seen.has(key)) continue;
-            seen.add(key);
-            candidates.push(candidate);
-            if (candidates.length >= limit) break;
-          }
-        }).pipe(
-          Effect.ensuring(
-            Effect.gen({ self: this }, function* () {
-              yield* Effect.all(
-                objectIds
-                  .map((objectId) => send("Runtime.releaseObject", { objectId }, capture.sessionId).pipe(Effect.ignore))
-                  .map((operation) => Effect.exit(operation)),
-                { concurrency: "unbounded" },
-              );
-            }).pipe(Effect.orDie),
-          ),
-        );
-      }
+      if (target.kind === "text") yield* collectTextMatches(capture, target, false);
       if (candidates.length >= limit) break;
+    }
+    const plainTextMatched = plainTextFallback && target.kind === "text" && candidates.length === 0;
+    if (plainTextMatched) {
+      for (const capture of this.#snapshotTargets(Number.POSITIVE_INFINITY)) {
+        yield* collectTextMatches(capture, target, true);
+        if (candidates.length >= limit) break;
+      }
     }
     if (navigationGeneration !== this.#navigationGeneration) {
       return yield* browserFailure(
@@ -3669,7 +3485,7 @@ export class BrowserCdpEngine {
     if (candidates.length > 1) {
       const summary = `Target is ambiguous (at least ${candidates.length} matches): ${describeBrowserTarget(target)}`;
       if (!describeAmbiguity) return yield* browserFailure(new Error(summary));
-      return yield* this.#ambiguousTarget(send, summary, candidates, deadline);
+      return yield* this.#ambiguousTarget(send, summary, candidates, deadline, undefined, !plainTextMatched);
     }
     return {
       backendNodeId: found.backendNodeId,
@@ -3686,6 +3502,7 @@ export class BrowserCdpEngine {
     candidates: readonly SemanticMatch[],
     deadline?: number,
     positions?: readonly number[],
+    refHint = true,
   ): Effect.fn.Return<never, BrowserOperationError> {
     const key = (candidate: SemanticMatch) => `${candidate.targetId ?? "main"}:${candidate.backendNodeId}`;
     const texts = new Map<string, TargetCandidateText>();
@@ -3722,8 +3539,10 @@ export class BrowserCdpEngine {
     const message = [
       `${summary}. No input was sent. Candidates:`,
       ...lines,
-      "Act on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item." +
-        (missingRef ? " Take a fresh snapshot to get a ref for a candidate that has none." : "") +
+      (refHint
+        ? "Act on the ref of the intended item, add nth (0 for candidate 1) to the target, or use a target that matches only that item."
+        : "Add nth (0 for candidate 1) to the target, or use a target that matches only that item.") +
+        (missingRef && refHint ? " Take a fresh snapshot to get a ref for a candidate that has none." : "") +
         " If the task does not say which item, ask the user.",
     ].join("\n");
     return yield* browserFailure(new Error(this.#cardScrub.text(message)));
@@ -3736,7 +3555,6 @@ export class BrowserCdpEngine {
     sessionId?: string,
     drawnOnly = false,
     contextId?: number,
-    allowHiddenFile = false,
   ): Effect.fn.Return<
     { role: string; name: string; tag: string; visibleText: string; visible: boolean },
     BrowserOperationError
@@ -3748,13 +3566,8 @@ export class BrowserCdpEngine {
         this.#callOnNode(
           send,
           backendNodeId,
-          // A ref of the fallback snapshot pass is in an aria-hidden or opacity 0 container that the page draws.
-          String.raw`function(drawnOnly, allowHiddenFile) {
-          if (this.nodeType !== 1 || !this.isConnected) return null;
-          if (allowHiddenFile && this.localName === 'input' && this.type === 'file') {
-            return { visibleText: '' };
-          }
-          if (this.getClientRects().length === 0) return null;
+          String.raw`function(drawnOnly) {
+          if (this.nodeType !== 1 || !this.isConnected || this.getClientRects().length === 0) return null;
           let element = this;
           while (element) {
             if (Element.prototype.hasAttribute.call(element, 'hidden') || Element.prototype.hasAttribute.call(element, 'inert') || (!drawnOnly && String(element.getAttribute('aria-hidden')).toLowerCase() === 'true')) return null;
@@ -3769,7 +3582,7 @@ export class BrowserCdpEngine {
           }
           return { visibleText: String(this.innerText ?? this.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 500) };
         }`,
-          [drawnOnly, allowHiddenFile],
+          [drawnOnly],
           sessionId,
           contextId,
         ),
@@ -3921,21 +3734,9 @@ export class BrowserCdpEngine {
     sessionId?: string,
     contextId?: number,
   ): Effect.fn.Return<unknown, BrowserOperationError> {
-    const resolveInContext = (executionContextId: number) =>
-      send("DOM.resolveNode", { backendNodeId, executionContextId }, sessionId).pipe(
-        Effect.map((result) => stringValue(recordValue(result.object)?.objectId)),
-        Effect.catch(() => Effect.succeed("")),
-      );
-    const primaryContextId = contextId ?? (yield* automationContextId(send, sessionId));
-    let objectId = yield* resolveInContext(primaryContextId);
-    if (!objectId && contextId === undefined) {
-      const frameContextId = yield* this.#nodeFrameContextId(send, backendNodeId, sessionId).pipe(
-        Effect.catch(() => Effect.succeed(undefined)),
-      );
-      if (frameContextId !== undefined && frameContextId !== primaryContextId) {
-        objectId = yield* resolveInContext(frameContextId);
-      }
-    }
+    const executionContextId = contextId ?? (yield* automationContextId(send, sessionId));
+    const resolved = yield* send("DOM.resolveNode", { backendNodeId, executionContextId }, sessionId);
+    const objectId = stringValue(recordValue(resolved.object)?.objectId);
     if (!objectId) return yield* browserFailure(new Error("Element is no longer attached to the document."));
     return yield* Effect.gen({ self: this }, function* () {
       const result = yield* send(
@@ -4268,9 +4069,6 @@ const hitActivatesTarget = Effect.fn("Browser.hitActivatesTarget")(function* (
         objectId: objectIds[0],
         functionDeclaration: `function(candidate) {
           const start = candidate instanceof CSSPseudoElement ? candidate.element : candidate;
-          if ((this.localName === 'iframe' || this.localName === 'frame') && start?.ownerDocument && start.ownerDocument !== this.ownerDocument) {
-            return true;
-          }
           for (let node = start; node; node = node.assignedSlot || node.parentNode || node.host) {
             if (node === this) return true;
             if (node.localName === 'label' && node.control === this) return true;

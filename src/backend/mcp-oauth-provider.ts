@@ -994,7 +994,7 @@ class McpOAuthClientProvider implements OAuthClientProvider {
     if (address.protocol !== "https:" || !site || site !== getDomain(requested.hostname, { allowPrivateDomains: true }))
       return null;
     const base = address.pathname.endsWith("/") ? address.pathname : `${address.pathname}/`;
-    if (`${requested.pathname}/`.startsWith(base)) address.pathname = requested.pathname;
+    if (requested.pathname.startsWith(base)) address.pathname = requested.pathname;
     address.search = "";
     address.hash = "";
     return address.href;
@@ -1908,8 +1908,8 @@ function tokenEndpointAuthMethod(
   methods: string[] | undefined,
 ): Pick<OAuthClientMetadata, "token_endpoint_auth_method"> {
   if (methods?.includes("none")) return { token_endpoint_auth_method: "none" };
-  if (methods?.includes("client_secret_post") && !methods.includes("client_secret_basic"))
-    return { token_endpoint_auth_method: "client_secret_post" };
+  if (methods?.includes("client_secret_basic")) return { token_endpoint_auth_method: "client_secret_basic" };
+  if (methods?.includes("client_secret_post")) return { token_endpoint_auth_method: "client_secret_post" };
   return {};
 }
 

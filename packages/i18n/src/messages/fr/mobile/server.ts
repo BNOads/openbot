@@ -112,6 +112,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "Paiement en attente",
   "mobile.server.hosted.state.setup": "Configuration en cours",
   "mobile.server.hosted.state.restoring": "Restauration des données",
+  "mobile.server.hosted.state.moving": "Déplacement",
   "mobile.server.hosted.state.starting": "Démarrage",
   "mobile.server.hosted.state.running": "En cours d’exécution",
   "mobile.server.hosted.state.stopped": "Arrêté",
@@ -948,7 +949,7 @@ export const messages = {
   "mobile.server.connectors.telegram.directDescription":
     "Chaque message de cette discussion va au Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "Le bot OpenBot n’est plus dans cette discussion. Déconnectez la discussion, puis ajoutez à nouveau le bot.",
+    "Le bot a été retiré, ou le groupe est devenu un supergroupe. Associez-le à nouveau avec « Associer une autre discussion ».",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot sur {host} ne peut pas recevoir de messages Telegram. Sur {host}, connectez-vous, donnez un nom au serveur dans les Réglages du serveur et gardez OpenBot ouvert.",
   "mobile.server.connectors.telegram.helpError":
@@ -1373,10 +1374,14 @@ export const messages = {
     "Se connecte une fois avec ces réglages et affiche le nombre d’outils. Rien n’est enregistré.",
   "mobile.server.mcp.testFailed": "Le serveur MCP n’a pas répondu.",
   "mobile.server.mcp.connected": { one: "Connecté · {count} outil", other: "Connecté · {count} outils" },
+  "mobile.server.mcp.noTools":
+    "Connecté, mais le serveur ne propose aucun outil. Vérifiez quels outils sont activés dans les réglages du service, puis testez à nouveau.",
   "mobile.server.mcp.signInOnComputer":
     "Ce serveur MCP demande une connexion. Connectez-vous depuis OpenBot sur un ordinateur, puis testez à nouveau.",
   "mobile.server.mcp.signIn": "Se connecter",
   "mobile.server.mcp.signInHere": "Ce serveur MCP demande une connexion. Touchez Se connecter, puis testez à nouveau.",
+  "mobile.server.mcp.signInNotOffered":
+    "Ce serveur ne permet pas à OpenBot de se connecter. Un serveur qui accepte une clé dans son adresse ou dans les en-têtes n’a pas besoin de connexion : touchez Tester la connexion pour voir s’il trouve les outils. S’il n’en trouve aucun, connectez-vous autrement, par exemple avec un serveur MCP local.",
   "mobile.server.mcp.signedInDescription": "{server} est connecté à ce serveur MCP.",
   "mobile.server.mcp.signOut": "Se déconnecter",
   "mobile.server.mcp.saveFailed": "Impossible d’enregistrer la modification. Réessayez.",

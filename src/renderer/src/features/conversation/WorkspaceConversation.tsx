@@ -174,6 +174,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
     messagePins,
     loadOlderAgentMessages,
     loadLatestAgentMessages,
+    readMissingSentMessages,
     searchAgentMessages,
     searchAgentThreadMessages,
     setTeamTyping,
@@ -497,7 +498,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
           setSkillsMarketplaceOpen(true);
         }}
         appSettingOpener={appSettingRowOpener(
-          () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.chatWindow !== null }),
+          () => ({ platform: platform.appInfo()?.platform, chatWindow: platform.secondaryWindow }),
           openAppSettingRow,
         )}
         onOpenMcpSignIn={(() => {
@@ -636,6 +637,7 @@ export function WorkspaceConversation(props: { account: () => CentralAuthUser })
         sendToChannel={sendToChannel()}
         onLoadOlder={() => void loadOlderAgentMessages()}
         onLoadLatest={() => (activeAgent() ? loadLatestAgentMessages(activeAgent()?.id ?? "") : Promise.resolve())}
+        onSentMessageMissing={readMissingSentMessages}
         onSearchMessages={(query) =>
           activeAgent()
             ? searchAgentMessages(activeAgent()?.id ?? "", query)

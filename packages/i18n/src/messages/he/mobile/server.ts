@@ -217,6 +217,7 @@ export const messages = {
   "mobile.server.hosted.state.payment": "ממתין לתשלום",
   "mobile.server.hosted.state.setup": "בהגדרה",
   "mobile.server.hosted.state.restoring": "משחזר נתונים",
+  "mobile.server.hosted.state.moving": "עובר",
   "mobile.server.hosted.state.starting": "מתחיל",
   "mobile.server.hosted.state.running": "פועל",
   "mobile.server.hosted.state.stopped": "נעצר",
@@ -1195,7 +1196,7 @@ export const messages = {
   "mobile.server.connectors.telegram.groupDescription": "אנשים מזכירים את הבוט או משיבים להודעות שלו.",
   "mobile.server.connectors.telegram.directDescription": "כל הודעה בצ'אט הזה מועברת ל-Telegram Orchestrator.",
   "mobile.server.connectors.telegram.helpRemoved":
-    "הבוט של OpenBot כבר לא נמצא בצ'אט הזה. יש לנתק את הצ'אט ולהוסיף את הבוט שוב.",
+    "הבוט הוסר, או שהקבוצה הפכה לקבוצת־על. יש לקשר אותה שוב דרך “קישור צ'אט נוסף”.",
   "mobile.server.connectors.telegram.helpRelay":
     "OpenBot ב-{host} לא יכול לקבל הודעות מ-Telegram. ב-{host} יש להתחבר, לתת לשרת שם בהגדרות השרת, ולהשאיר את OpenBot פתוח.",
   "mobile.server.connectors.telegram.helpError": "OpenBot לא מצליח להגיע לצ'אט הזה. אפשר לחבר מחדש, או לנתק את הצ'אט.",
@@ -1768,9 +1769,13 @@ export const messages = {
   "mobile.server.mcp.testDescription": "מתחבר פעם אחת עם ההגדרות האלה ומציג את מספר הכלים. דבר לא נשמר.",
   "mobile.server.mcp.testFailed": "שרת ה-MCP לא ענה.",
   "mobile.server.mcp.connected": { one: "מחובר · כלי אחד", two: "מחובר · שני כלים", other: "מחובר · {count} כלים" },
+  "mobile.server.mcp.noTools":
+    "מחובר, אבל השרת לא מציג כלים. יש לבדוק אילו כלים מופעלים בהגדרות של השירות עצמו ואז לבדוק שוב.",
   "mobile.server.mcp.signInOnComputer": "שרת ה-MCP הזה דורש התחברות. יש להתחבר מ-OpenBot במחשב ואז לבדוק שוב.",
   "mobile.server.mcp.signIn": "התחברות",
   "mobile.server.mcp.signInHere": "שרת MCP זה מבקש ממך להתחבר. הקש על התחברות ואז בדוק שוב.",
+  "mobile.server.mcp.signInNotOffered":
+    "השרת הזה לא מאפשר ל-OpenBot להתחבר. שרת שמקבל מפתח בכתובת שלו או בכותרות לא צריך התחברות: הקש על בדיקת חיבור כדי לראות אם הוא מוצא את הכלים. אם הוא לא מוצא כלים, התחבר בדרך אחרת, למשל דרך שרת MCP מקומי.",
   "mobile.server.mcp.signedInDescription": "{server} מחובר לשרת ה-MCP הזה.",
   "mobile.server.mcp.signOut": "התנתקות",
   "mobile.server.mcp.saveFailed": "לא ניתן לשמור את השינוי. אפשר לנסות שוב.",

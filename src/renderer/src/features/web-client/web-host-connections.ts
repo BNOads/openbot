@@ -25,6 +25,7 @@ import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { currentText } from "@openbot/ui/text";
 import { referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
+import { agentPictureDataUrl, agentPicturePath, keepSavedAgentPictures, readAgentPicture } from "./web-agent-pictures";
 import { readWebHostCompatibility } from "./web-host-compatibility";
 import {
   type acquireWebHostLock,
@@ -108,6 +109,7 @@ export interface WebHostConnections {
   hostPresenceCleared(hostId: string): void;
   agentNotificationLevels(hostId: string): Promise<AgentNotificationLevelsSnapshot>;
   notificationSettings(hostId: string): Promise<WebHostNotificationSettings>;
+  agentPicture(hostId: string, agentId: string, source: string): Promise<string>;
   setAgentNotificationLevel(
     hostId: string,
     input: SetAgentNotificationLevelInput,
@@ -129,7 +131,10 @@ export function createWebHostConnections(options: {
   channel: BroadcastChannel;
   actions: Pick<RemoteTeamPeerActions, "getBootstrap" | "endSession">;
   createPeer: typeof createRemoteTeamPeer;
-  peerOptions?: Pick<NonNullable<Parameters<typeof createRemoteTeamPeer>[1]>, "hostProtocols" | "clientProtocol">;
+  peerOptions?: Pick<
+    NonNullable<Parameters<typeof createRemoteTeamPeer>[1]>,
+    "hostProtocols" | "clientProtocol" | "clientKind"
+  >;
   acquireHostLock: typeof acquireWebHostLock;
   pinHostKey(host: RemoteTeamHost): void;
   onState(hostId: string, state: WebHostState): void;
@@ -449,10 +454,22 @@ export function createWebHostConnections(options: {
     async notificationSettings(hostId) {
       const { entry, request } = hostRequest(hostId);
       if (entry.agents.length === 0) await readAgents(entry);
+      if (entry.agents.length > 0)
+        void keepSavedAgentPictures(
+          options.accountId,
+          hostId,
+          entry.agents.map((agent) => agent.id),
+        );
       const levels = entry.capabilities?.includes(AGENT_NOTIFICATION_LEVELS_CAPABILITY)
         ? await runTeamEffect(listAgentNotificationLevels(request).pipe(Effect.mapError((error) => error.cause)))
         : null;
       return { agents: entry.agents, levels };
+    },
+    async agentPicture(hostId, agentId, source) {
+      const { request } = hostRequest(hostId);
+      return readAgentPicture(options.accountId, hostId, agentId, source, () =>
+        request("GET", agentPicturePath(agentId, source), agentPictureDataUrl),
+      );
     },
     async setAgentNotificationLevel(hostId, input) {
       const { entry, request } = hostRequest(hostId);
