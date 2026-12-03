@@ -74,6 +74,11 @@ echo "==> 3. Garantindo dependências atualizadas..."
 bun install --no-save || bun install || true
 
 echo "==> 4. Verificando e atualizando o aplicativo no Mac (/Applications/OpenBot.app)..."
+if [ "$FROM_UI" = "true" ]; then
+  (osascript -e 'tell application "OpenBot" to quit' >/dev/null 2>&1 || true)
+  sleep 1
+  (pkill -x OpenBot >/dev/null 2>&1 || true)
+fi
 if ! "$SCRIPT_DIR/update-mac-app.sh"; then
   echo "!! Compilação falhou após merge; restaurando commit anterior seguro ($PRE_MERGE_HEAD)..."
   git merge --abort >/dev/null 2>&1 || true

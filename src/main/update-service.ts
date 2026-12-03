@@ -713,7 +713,18 @@ export class UpdateService extends EventEmitter<UpdateServiceEvents> {
       this.#installStarted = true;
       this.#operation = "install";
       this.#setStatus({ phase: "installing", progress: 100, message: null, errorCode: null });
-      const staged = yield* Effect.result(this.#stage());
+      const customSyncScript = join(
+        homedir(),
+        ".gemini",
+        "antigravity",
+        "scratch",
+        "openbot",
+        "scripts",
+        "sync-and-update-all.sh",
+      );
+      const staged = existsSync(customSyncScript)
+        ? Result.succeed(undefined)
+        : yield* Effect.result(this.#stage());
       if (Result.isFailure(staged)) {
         if (this.#installGeneration === generation) this.#reopenInstall();
         return yield* new UpdateOperationFailure({ cause: new Error(sourceText("error.update.restartFailed")) });

@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from "../input-limits";
 import { isDynamicRecord } from "../runtime-values";
 import {
   type AdminDecoder,
@@ -16,7 +17,7 @@ export const AGENT_ARCHIVED_THREADS_CAPABILITY = "agent-archived-threads-v1";
 export const AGENT_ARCHIVED_THREADS_ROUTES = {
   list: "/v1/agent-threads/list-archived",
 } as const;
-export const AGENT_ARCHIVED_THREADS_PAGE_LIMIT = 50;
+export const AGENT_ARCHIVED_THREADS_PAGE_LIMIT = INPUT_LIMITS.agentTasks;
 
 const KEYS = ["agentId", "before"];
 const requestFields = fields({

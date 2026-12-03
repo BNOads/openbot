@@ -1,3 +1,4 @@
+import { INPUT_LIMITS } from "../input-limits";
 import { type AgentTasksSnapshot, isAgentTasksSnapshot } from "../ipc-agent-tasks";
 import { type ConversationSnapshot, isConversationSnapshot } from "../ipc-conversations";
 import { isDynamicRecord } from "../runtime-values";
@@ -73,7 +74,7 @@ const task = fields({
   updatedAt: time,
   closedAt: nullable(time),
 });
-const snapshot = fields({ agentId: identifier, tasks: list(task, 50), limit: taskLimit });
+const snapshot = fields({ agentId: identifier, tasks: list(task, INPUT_LIMITS.agentTasks), limit: taskLimit });
 const conversation: AdminDecoder = (input) => {
   if (!isDynamicRecord(input)) throw new Error("Invalid agent task conversation.");
   const copy: TeamProtocolV2Json = JSON.parse(JSON.stringify(input));
